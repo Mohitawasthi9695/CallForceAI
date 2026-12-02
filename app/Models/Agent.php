@@ -6,10 +6,11 @@ use App\Enums\AgentDirection;
 use App\Enums\CallType;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Agent extends Model
 {
-    use HasFactory;
+   use HasFactory, SoftDeletes;
 
     protected $fillable = ['organization_id', 'name', 'phone_number', 'voice', 'languages', 'direction', 'call_type', 'is_active', 'call_transfer_enabled', 'transfer_number'];
 
