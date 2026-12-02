@@ -2,6 +2,7 @@ import { Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth'
 import Login from './Login'
 import Dashboard from './Dashboard'
+import Organizations from './Organizations'
 
 const pages = [
   { path: '/', label: 'Dashboard', permission: 'dashboard.view' },
@@ -47,7 +48,11 @@ export default function App() {
           <Route
             key={p.path}
             path={p.path}
-            element={p.path === '/' ? <Dashboard /> : <Page title={p.label} permission={p.permission} />}
+            element={
+              p.path === '/' ? <Dashboard />
+              : p.path === '/organizations' ? <Organizations />
+              : <Page title={p.label} permission={p.permission} />
+            }
           />
         ))}
       </Route>
