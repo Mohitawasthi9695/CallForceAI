@@ -1,11 +1,11 @@
 <?php
 
-use App\Http\Controllers\Api\AuthController;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\DashboardController;
-use App\Http\Controllers\Api\OrganizationController;
 use App\Http\Controllers\Api\AgentController;
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\FinanceController;
+use App\Http\Controllers\Api\OrganizationController;
+use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 Route::middleware('auth:sanctum')->group(function () {
@@ -15,4 +15,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('organizations', OrganizationController::class)->only(['index', 'show'])->middleware('can:organizations.view');
     Route::apiResource('organizations', OrganizationController::class)->only(['store', 'update'])->middleware('can:organizations.manage');
     Route::apiResource('agents', AgentController::class)->middleware('can:agents.manage');
+    Route::middleware('can:finance.view')->group(function () {
+        Route::get('/finance/report', [FinanceController::class, 'index']);
+        Route::get('/finance/report/export', [FinanceController::class, 'export']);
+    });
 });
