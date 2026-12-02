@@ -42,4 +42,28 @@ button {
 .layout main {
   flex: 1;
   padding: 24px;
+  min-width: 0;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 16px;
+  display: grid;
+  gap: 6px;
+}
+
+.card strong {
+  font-size: 24px;
+}
+
+.card span,
+.card small {
+  color: #6b7280;
 }
