@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AgentController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CampaignController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\FinanceController;
 use App\Http\Controllers\Api\OrganizationController;
@@ -18,5 +19,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('can:finance.view')->group(function () {
         Route::get('/finance/report', [FinanceController::class, 'index']);
         Route::get('/finance/report/export', [FinanceController::class, 'export']);
+    });
+    Route::middleware('can:campaigns.manage')->group(function () {
+        Route::apiResource('campaigns', CampaignController::class)->only(['index', 'show', 'store']);
+        Route::post('/campaigns/{campaign}/start', [CampaignController::class, 'start']);
     });
 });
