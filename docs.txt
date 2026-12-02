@@ -1,0 +1,1 @@
+1.Three fixed roles don't need a roles package. An enum with Gates is smaller and easier to test. If the panel needed editable permissions, spatie/laravel-permission would be the better choice.
