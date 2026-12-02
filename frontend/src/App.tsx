@@ -1,8 +1,11 @@
 import { Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom'
+import type { ReactNode } from 'react'
 import { useAuth } from './auth'
 import Login from './Login'
 import Dashboard from './Dashboard'
 import Organizations from './Organizations'
+import Agents from './Agents'
+
 
 const pages = [
   { path: '/', label: 'Dashboard', permission: 'dashboard.view' },
@@ -38,7 +41,11 @@ function Page({ title, permission }: { title: string; permission: string }) {
   if (!user?.permissions.includes(permission)) return <p>You don't have access to this page.</p>
   return <h2>{title}</h2> // real screens come in the next steps
 }
-
+const screens: Record<string, React.ReactNode> = {
+  '/': <Dashboard />,
+  '/organizations': <Organizations />,
+  '/agents': <Agents />,
+}
 export default function App() {
   return (
     <Routes>
@@ -48,11 +55,7 @@ export default function App() {
           <Route
             key={p.path}
             path={p.path}
-            element={
-              p.path === '/' ? <Dashboard />
-              : p.path === '/organizations' ? <Organizations />
-              : <Page title={p.label} permission={p.permission} />
-            }
+            element={screens[p.path] ?? <Page title={p.label} permission={p.permission} />}
           />
         ))}
       </Route>
