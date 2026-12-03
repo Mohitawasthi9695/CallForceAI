@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import FormModal from './FormModal'
+import ToggleSwitch from './ToggleSwitch'
 
 const voices = ['alloy', 'nova', 'echo', 'shimmer']
 const languages = ['en', 'hi', 'ta', 'bn']
@@ -30,7 +31,7 @@ const empty = {
 }
 
 export default function Agents() {
-    const [filters, setFilters] = useState({ search: '', direction: '', call_type: '', status: '' })
+    const [filters, setFilters] = useState({ search: '', organization_id: '', direction: '', call_type: '', status: '' })
     const [page, setPage] = useState(1)
     const [result, setResult] = useState<Paginated<Agent> | null>(null)
     const [orgs, setOrgs] = useState<Org[]>([])
@@ -115,6 +116,10 @@ export default function Agents() {
 
             <div className="toolbar">
                 <input className="toolbar-search" type="search" placeholder="Search name" value={filters.search} onChange={(e) => filter('search', e.target.value)} />
+                <select aria-label="Filter by organization" value={filters.organization_id} onChange={(e) => filter('organization_id', e.target.value)}>
+                    <option value="">All organizations</option>
+                    {orgs.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
+                </select>
                 <select value={filters.direction} onChange={(e) => filter('direction', e.target.value)}>
                     <option value="">All directions</option>
                     <option value="inbound">Inbound</option>
@@ -223,15 +228,10 @@ export default function Agents() {
                             <p>Set whether this agent can accept calls and transfer them to another number.</p>
                         </div>
                         <div className="form-grid">
-                            <label className="switch-card">
-                                <input type="checkbox" checked={form.is_active} onChange={(e) => change({ is_active: e.target.checked })} />
-                                <span><strong>Agent active</strong><small>Allow this agent to handle calls.</small></span>
-                            </label>
-                            <label className="switch-card">
-                                <input type="checkbox" checked={form.call_transfer_enabled}
-                                    onChange={(e) => change({ call_transfer_enabled: e.target.checked })} />
-                                <span><strong>Call transfer</strong><small>Allow calls to be transferred to a phone number.</small></span>
-                            </label>
+                            <ToggleSwitch card label="Agent active" description="Allow this agent to handle calls."
+                                checked={form.is_active} onChange={(checked) => change({ is_active: checked })} />
+                            <ToggleSwitch card label="Call transfer" description="Allow calls to be transferred to a phone number."
+                                checked={form.call_transfer_enabled} onChange={(checked) => change({ call_transfer_enabled: checked })} />
                             {form.call_transfer_enabled && (
                                 <label className="form-field form-field-wide">
                                     <span>Transfer number <span className="required-mark">*</span></span>

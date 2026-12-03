@@ -19,10 +19,12 @@ class GetDashboardStatsAction
             'organizations' => [
                 'total' => Organization::count(),
                 'active' => Organization::where('is_active', true)->count(),
+                'inactive' => Organization::where('is_active', false)->count(),
             ],
             'agents' => [
                 'total' => Agent::count(),
                 'active' => Agent::where('is_active', true)->count(),
+                'inactive' => Agent::where('is_active', false)->count(),
             ],
             'calls_this_month' => (int) $month->calls,
         ];

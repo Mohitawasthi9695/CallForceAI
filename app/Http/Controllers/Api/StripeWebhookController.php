@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Actions\Payments\CompletePurchaseAction;
+use App\Actions\Payments\GetStripeCredentialsAction;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Stripe\Exception\SignatureVerificationException;
@@ -11,9 +12,9 @@ use UnexpectedValueException;
 
 class StripeWebhookController extends Controller
 {
-    public function __invoke(Request $request, CompletePurchaseAction $action)
+    public function __invoke(Request $request, CompletePurchaseAction $action, GetStripeCredentialsAction $credentials)
     {
-        $secret = (string) config('services.stripe.webhook_secret');
+        $secret = $credentials->webhookSecret();
         abort_if($secret === '', 400);
 
         try {
@@ -30,7 +31,7 @@ class StripeWebhookController extends Controller
 
         if (in_array($event->type, ['checkout.session.completed', 'checkout.session.async_payment_succeeded'], true)
             && $session->payment_status === 'paid') {
-           $action->execute($session->id, (int) $session->amount_total);
+            $action->execute($session->id, (int) $session->amount_total);
         }
 
         return response()->json(['received' => true]);

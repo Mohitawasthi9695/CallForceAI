@@ -22,7 +22,7 @@ class CompletePurchaseAction
 
             if (! $purchase
                 || $purchase->status === PurchaseStatus::Paid
-                || $amountTotal < $purchase->price_cents) {
+                || $amountTotal !== $purchase->price_cents) {
                 return;
             }
 

@@ -3,8 +3,8 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { api } from './api'
 
 type Stats = {
-  organizations: { total: number; active: number }
-  agents: { total: number; active: number }
+  organizations: { total: number; active: number; inactive: number }
+  agents: { total: number; active: number; inactive: number }
   calls_this_month: number
   finance?: { revenue_cents: number; cost_cents: number; profit_cents: number }
   monthly_chart?: { month: string; revenue_cents: number; cost_cents: number }[]
@@ -47,8 +47,8 @@ export default function Dashboard() {
       <h2>Dashboard</h2>
 
       <div className="cards">
-        <Card label="Organizations" value={stats.organizations.total} hint={`${stats.organizations.active} active`} />
-        <Card label="Agents" value={stats.agents.total} hint={`${stats.agents.active} active`} />
+        <Card label="Organizations" value={stats.organizations.total} hint={`${stats.organizations.active} active · ${stats.organizations.inactive} inactive`} />
+        <Card label="Agents" value={stats.agents.total} hint={`${stats.agents.active} active · ${stats.agents.inactive} inactive`} />
         <Card label="Calls this month" value={stats.calls_this_month} />
         {stats.finance && (
           <>

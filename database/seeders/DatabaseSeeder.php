@@ -24,5 +24,6 @@ class DatabaseSeeder extends Seeder
             ]);
         }
         $this->call(CoreDataSeeder::class);
+        $this->call(CampaignSeeder::class);
     }
 }

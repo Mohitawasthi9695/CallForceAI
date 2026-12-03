@@ -11,6 +11,8 @@ use Throwable;
 
 class CreateCheckoutAction
 {
+    public function __construct(private readonly GetStripeCredentialsAction $credentials) {}
+
     /** @return array{purchase: PackagePurchase, url: string} */
     public function execute(Organization $organization, Package $package): array
     {
@@ -23,7 +25,7 @@ class CreateCheckoutAction
         ]);
 
         try {
-            $session = (new StripeClient(config('services.stripe.secret')))->checkout->sessions->create([
+            $session = (new StripeClient($this->credentials->secret()))->checkout->sessions->create([
                 'mode' => 'payment',
                 'client_reference_id' => (string) $purchase->id,
                 'line_items' => [[

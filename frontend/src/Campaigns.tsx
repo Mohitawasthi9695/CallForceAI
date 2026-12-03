@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from './api'
 import FormModal from './FormModal'
 
@@ -6,72 +7,90 @@ type Campaign = {
   id: number
   name: string
   status: string
-  organization?: { name: string }
-  agent?: { name: string }
+  outbound_number: string | null
+  organization?: { id: number; name: string }
+  agent?: { id: number; name: string }
   contacts_count: number
   pending_count: number
-  completed_count: number
+  dialing_count: number
+  in_progress_count: number
+  ended_count: number
+  declined_count: number
+  unanswered_count: number
   failed_count: number
+  cancelled_count: number
 }
 
-type Agent = { id: number; name: string; organization?: { name: string } }
-type Paginated<T> = { data: T[]; current_page: number; last_page: number }
+type Agent = { id: number; name: string; phone_number: string | null; organization?: { name: string } }
+type Organization = { id: number; name: string }
+type Paginated<T> = { data: T[]; current_page: number; last_page: number; total: number }
 
 export default function Campaigns() {
+  const [filters, setFilters] = useState({ search: '', status: '', organization_id: '', agent_id: '', from: '', to: '' })
   const [result, setResult] = useState<Paginated<Campaign> | null>(null)
   const [agents, setAgents] = useState<Agent[]>([])
+  const [organizations, setOrganizations] = useState<Organization[]>([])
   const [page, setPage] = useState(1)
   const [version, setVersion] = useState(0)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [showCreate, setShowCreate] = useState(false)
+  const [outboundNumber, setOutboundNumber] = useState('')
 
   useEffect(() => {
     api<Paginated<Agent>>('/agents?direction=outbound&status=active&per_page=100')
-      .then((r) => setAgents(r.data))
-      .catch((e: Error) => setError(e.message))
+      .then((response) => setAgents(response.data))
+      .catch((requestError: Error) => setError(requestError.message))
+    api<Paginated<Organization>>('/organizations?per_page=100')
+      .then((response) => setOrganizations(response.data))
+      .catch((requestError: Error) => setError(requestError.message))
   }, [])
 
   useEffect(() => {
     let ignore = false
+    const params = new URLSearchParams({ page: String(page) })
+    Object.entries(filters).forEach(([key, value]) => { if (value) params.set(key, value) })
 
-    api<Paginated<Campaign>>(`/campaigns?page=${page}`)
-      .then((r) => { if (!ignore) setResult(r) })
-      .catch((e: Error) => { if (!ignore) setError(e.message) })
+    api<Paginated<Campaign>>(`/campaigns?${params}`)
+      .then((response) => { if (!ignore) setResult(response) })
+      .catch((requestError: Error) => { if (!ignore) setError(requestError.message) })
 
     return () => { ignore = true }
-  }, [page, version])
+  }, [filters, page, version])
 
-  // Refresh every 3 seconds only while a campaign is running
-  const running = result?.data.some((c) => c.status === 'running') ?? false
+  const running = result?.data.some((campaign) => campaign.status === 'running') ?? false
 
   useEffect(() => {
     if (!running) return
-    const timer = setInterval(() => setVersion((v) => v + 1), 3000)
+    const timer = setInterval(() => setVersion((current) => current + 1), 3000)
     return () => clearInterval(timer)
   }, [running])
+
+  function updateFilter(key: keyof typeof filters, value: string) {
+    setFilters((current) => ({ ...current, [key]: value }))
+    setPage(1)
+  }
 
   async function run(request: () => Promise<unknown>) {
     setBusy(true)
     setError('')
     try {
       await request()
-      setVersion((v) => v + 1)
+      setVersion((current) => current + 1)
       return true
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Request failed')
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Request failed')
       return false
     } finally {
       setBusy(false)
     }
   }
 
-  async function create(e: { preventDefault(): void; currentTarget: HTMLFormElement }) {
-    e.preventDefault()
-    const form = e.currentTarget
-    const body = new FormData(form) // browser sets the multipart header
+  async function create(event: { preventDefault(): void; currentTarget: HTMLFormElement }) {
+    event.preventDefault()
+    const formData = new FormData(event.currentTarget)
 
-    if (await run(() => api('/campaigns', { method: 'POST', body }))) {
+    if (await run(() => api('/campaigns', { method: 'POST', body: formData }))) {
       setShowCreate(false)
       setPage(1)
     }
@@ -82,24 +101,38 @@ export default function Campaigns() {
       <h2>Campaigns</h2>
 
       <div className="toolbar">
-        <button className="button-primary" onClick={() => { setError(''); setShowCreate(true) }}>Create campaign</button>
+        <input className="toolbar-search" type="search" placeholder="Search campaigns" value={filters.search}
+          onChange={(event) => updateFilter('search', event.target.value)} />
+        <select aria-label="Filter campaign status" value={filters.status} onChange={(event) => updateFilter('status', event.target.value)}>
+          <option value="">All statuses</option>
+          {['draft', 'running', 'paused', 'stopped', 'completed'].map((status) => <option key={status} value={status}>{status}</option>)}
+        </select>
+        <select aria-label="Filter by agent" value={filters.agent_id} onChange={(event) => updateFilter('agent_id', event.target.value)}>
+          <option value="">All agents</option>
+          {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
+        </select>
+        <select aria-label="Filter by organization" value={filters.organization_id} onChange={(event) => updateFilter('organization_id', event.target.value)}>
+          <option value="">All organizations</option>
+          {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
+        </select>
+        <label className="filter-field compact-filter"><span>From date</span>
+          <input type="date" value={filters.from} onChange={(event) => updateFilter('from', event.target.value)} />
+        </label>
+        <label className="filter-field compact-filter"><span>To date</span>
+          <input type="date" value={filters.to} onChange={(event) => updateFilter('to', event.target.value)} />
+        </label>
+        <button className="button-primary" onClick={() => { setError(''); setOutboundNumber(''); setShowCreate(true) }}>Create campaign</button>
       </div>
 
       {error && !showCreate && <p className="form-error" role="alert">{error}</p>}
       {showCreate && (
-        <FormModal
-          title="Create campaign"
-          description="Choose an outbound agent and upload a CSV contact list to prepare a new calling campaign."
-          onClose={() => setShowCreate(false)}
-          onSubmit={create}
-          submitLabel="Create campaign"
-          busy={busy}
-          error={error}
-        >
+        <FormModal title="Create campaign"
+          description="Choose an outbound agent and caller ID, then upload a CSV or Excel contact list."
+          onClose={() => setShowCreate(false)} onSubmit={create} submitLabel="Create campaign" busy={busy} error={error}>
           <section className="form-section" aria-labelledby="campaign-setup-heading">
             <div className="form-section-heading">
               <h3 id="campaign-setup-heading">Campaign setup</h3>
-              <p>Campaigns are created as drafts. Review the details before starting calls.</p>
+              <p>Campaigns start as drafts. Each campaign is capped at 5,000 unique contacts.</p>
             </div>
             <div className="form-grid">
               <label className="form-field form-field-wide">
@@ -108,68 +141,72 @@ export default function Campaigns() {
               </label>
               <label className="form-field form-field-wide">
                 <span>Outbound agent <span className="required-mark">*</span></span>
-                <select name="agent_id" required defaultValue="">
+                <select name="agent_id" required defaultValue="" onChange={(event) => {
+                  const selectedAgent = agents.find((agent) => String(agent.id) === event.target.value)
+                  setOutboundNumber(selectedAgent?.phone_number ?? '')
+                }}>
                   <option value="" disabled>Select an active outbound agent</option>
-                  {agents.map((a) => (
-                    <option key={a.id} value={a.id}>{a.name} · {a.organization?.name}</option>
-                  ))}
+                  {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name} · {agent.organization?.name}</option>)}
                 </select>
-                {agents.length === 0 && <small>No active outbound agents are available yet. Create or activate an outbound agent first.</small>}
+                {agents.length === 0 && <small>No active outbound agents are available. Create or activate an outbound agent first.</small>}
               </label>
               <label className="form-field form-field-wide">
-                <span>Contact list (CSV) <span className="required-mark">*</span></span>
-                <input name="file" type="file" accept=".csv,text/csv" required />
-                <small>Include a header row with <code>name</code> and <code>phone</code> columns.</small>
+                <span>Outbound number <span className="required-mark">*</span></span>
+                <input name="outbound_number" type="tel" autoComplete="tel" placeholder="+14155552671" value={outboundNumber} required
+                  pattern="\+[1-9][0-9]{7,14}" onChange={(event) => setOutboundNumber(event.target.value)} />
+                <small>Use E.164 format. This number will be used as the caller ID.</small>
+              </label>
+              <label className="form-field form-field-wide">
+                <span>Contact list (CSV or XLSX) <span className="required-mark">*</span></span>
+                <input name="file" type="file" accept=".csv,.xlsx,text/csv" required />
+                <small>Include a <code>phone</code> column in E.164 format. Optional columns: <code>name</code>, <code>context</code>, and custom fields.</small>
               </label>
             </div>
           </section>
         </FormModal>
       )}
 
-      {!result ? <p>Loading…</p> : (
-        <>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Name</th><th>Organization</th><th>Agent</th><th>Status</th>
-                  <th>Total</th><th>Pending</th><th>Completed</th><th>Failed</th><th />
-                </tr>
-              </thead>
-              <tbody>
-                {result.data.map((c) => (
-                  <tr key={c.id}>
-                    <td>{c.name}</td>
-                    <td>{c.organization?.name}</td>
-                    <td>{c.agent?.name}</td>
-                    <td>{c.status}</td>
-                    <td>{c.contacts_count}</td>
-                    <td>{c.pending_count}</td>
-                    <td>{c.completed_count}</td>
-                    <td>{c.failed_count}</td>
-                    <td>
-                      {(c.status === 'draft' || c.status === 'paused') && (
-                        <button disabled={busy}
-                          onClick={() => run(() => api(`/campaigns/${c.id}/start`, { method: 'POST' }))}>
-                          {c.status === 'paused' ? 'Resume' : 'Start'}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {!result ? <p>Loading…</p> : <>
+        <div className="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Campaign</th><th>Organization</th><th>Agent / caller ID</th><th>Status</th>
+              <th>Total</th><th>Pending</th><th>Calling</th><th>Ended</th><th>Declined</th><th>Unanswered</th><th>Failed</th><th>Cancelled</th><th>Actions</th>
+            </tr></thead>
+            <tbody>{result.data.map((campaign) => (
+              <tr key={campaign.id}>
+                <td><Link to={`/campaigns/${campaign.id}`}>{campaign.name}</Link></td>
+                <td>{campaign.organization?.name}</td>
+                <td>{campaign.agent?.name}<small className="table-subtext">{campaign.outbound_number ?? '—'}</small></td>
+                <td><span className={`campaign-status status-${campaign.status}`}>{campaign.status}</span></td>
+                <td>{campaign.contacts_count}</td><td>{campaign.pending_count}</td>
+                <td>{campaign.dialing_count + campaign.in_progress_count}</td><td>{campaign.ended_count}</td>
+                <td>{campaign.declined_count}</td><td>{campaign.unanswered_count}</td><td>{campaign.failed_count}</td><td>{campaign.cancelled_count}</td>
+                <td className="row-actions">
+                  {(campaign.status === 'draft' || campaign.status === 'paused') && <button className="button-primary" disabled={busy}
+                    onClick={() => run(() => api(`/campaigns/${campaign.id}/start`, { method: 'POST' }))}>
+                    {campaign.status === 'paused' ? 'Resume' : 'Start'}
+                  </button>}
+                  {campaign.status === 'running' && <button className="button-secondary" disabled={busy}
+                    onClick={() => run(() => api(`/campaigns/${campaign.id}/pause`, { method: 'POST' }))}>Pause</button>}
+                  {['draft', 'running', 'paused'].includes(campaign.status) && <button className="button-danger" disabled={busy}
+                    onClick={() => window.confirm(`Stop campaign “${campaign.name}”? Pending contacts will be cancelled.`)
+                      && run(() => api(`/campaigns/${campaign.id}/stop`, { method: 'POST' }))}>Stop</button>}
+                </td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+        {result.total === 0 && <p className="empty-state">No campaigns match these filters.</p>}
+        <div className="pagination-bar">
+          <span className="pagination-summary">{result.total} campaigns</span>
+          <div className="pagination-controls">
+            <button className="pagination-button" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>Previous</button>
+            <span className="pagination-page">Page {result.current_page} of {result.last_page}</span>
+            <button className="pagination-button" disabled={page >= result.last_page} onClick={() => setPage((current) => current + 1)}>Next</button>
           </div>
-
-          {result.data.length === 0 && <p>No campaigns yet.</p>}
-
-          <div className="toolbar">
-            <button disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
-            <span>Page {result.current_page} of {result.last_page}</span>
-            <button disabled={page >= result.last_page} onClick={() => setPage(page + 1)}>Next</button>
-          </div>
-        </>
-      )}
+        </div>
+      </>}
     </>
   )
 }

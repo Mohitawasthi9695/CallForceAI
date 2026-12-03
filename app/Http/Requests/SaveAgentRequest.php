@@ -32,16 +32,13 @@ class SaveAgentRequest extends FormRequest
             'languages.*' => ['distinct', Rule::in(['en', 'hi', 'ta', 'bn'])],
             'direction' => ['required', Rule::enum(AgentDirection::class)],
             'call_type' => ['required', Rule::enum(CallType::class)],
-            'phone_number' => ['nullable', 'required_if:call_type,sip', $phone,Rule::unique('agents')->ignore($this->route('agent'))],
+            'phone_number' => ['nullable', 'required_if:call_type,sip', $phone, Rule::unique('agents')->ignore($this->route('agent'))],
             'is_active' => ['sometimes', 'boolean'],
             'call_transfer_enabled' => ['sometimes', 'boolean'],
-            'transfer_number' => ['nullable', 'required_if_accepted:call_transfer_enabled', $phone,'different:phone_number'],
+            'transfer_number' => ['nullable', 'required_if_accepted:call_transfer_enabled', $phone, 'different:phone_number'],
         ];
 
-        // The organization is set only at creation
-        if ($this->isMethod('post')) {
-            $rules['organization_id'] = ['required', 'integer', Rule::exists('organizations', 'id')->whereNull('deleted_at')];
-        }
+        $rules['organization_id'] = ['required', 'integer', Rule::exists('organizations', 'id')->whereNull('deleted_at')];
 
         return $rules;
     }
@@ -50,8 +47,9 @@ class SaveAgentRequest extends FormRequest
     {
         return [function ($validator) {
             $data = $this->validationData();
-            $organization = $this->route('agent')?->organization
-                ?? Organization::find($this->integer('organization_id'));
+            $organization = Organization::query()
+                ->whereNull('deleted_at')
+                ->find($data['organization_id'] ?? null);
 
             if (filter_var($data['call_transfer_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN)
                 && $organization && ! $organization->call_transfer_enabled) {

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from './api'
 import { useAuth } from './auth'
 import FormModal from './FormModal'
+import ToggleSwitch from './ToggleSwitch'
 
 const toggles = [
   { key: 'is_active', label: 'Active' },
@@ -23,6 +25,16 @@ type Organization = {
 type Paginated = { data: Organization[]; current_page: number; last_page: number; total: number }
 
 type Form = { id?: number; name: string; email: string; phone: string }
+type OrganizationFilters = {
+  search: string
+  status: string
+  created_from: string
+  created_to: string
+  sms_enabled: string
+  call_transfer_enabled: string
+  caller_memory_enabled: string
+  profitability: string
+}
 
 export default function Organizations() {
   const { user } = useAuth()
@@ -30,9 +42,12 @@ export default function Organizations() {
   const canSeeFinance = !!user?.permissions.includes('finance.view')
   const canSeeCredits = !!user?.permissions.includes('payments.manage')
 
-  const [search, setSearch] = useState('')
-  const [status, setStatus] = useState('')
-  const [lossOnly, setLossOnly] = useState(false)
+  const [filters, setFilters] = useState<OrganizationFilters>({
+    search: '', status: '', created_from: '', created_to: '',
+    sms_enabled: '', call_transfer_enabled: '', caller_memory_enabled: '', profitability: '',
+  })
+  const [selectedIds, setSelectedIds] = useState<number[]>([])
+  const [bulkOperation, setBulkOperation] = useState('')
   const [page, setPage] = useState(1)
   const [result, setResult] = useState<Paginated | null>(null)
   const [form, setForm] = useState<Form | null>(null)
@@ -46,9 +61,12 @@ export default function Organizations() {
     // Wait briefly so typing doesn't send a request per key
     const timer = setTimeout(() => {
       const params = new URLSearchParams({ page: String(page) })
-      if (search) params.set('search', search)
-      if (status) params.set('status', status)
-      if (lossOnly) params.set('loss_only', '1')
+      Object.entries(filters).forEach(([key, value]) => {
+        if (!value || key === 'profitability') return
+        params.set(key, value)
+      })
+      if (filters.profitability === 'profit') params.set('profit_only', '1')
+      if (filters.profitability === 'loss') params.set('loss_only', '1')
 
       api<Paginated>(`/organizations?${params}`)
         .then((data) => { if (!ignore) setResult(data) })
@@ -59,7 +77,13 @@ export default function Organizations() {
       ignore = true
       clearTimeout(timer)
     }
-  }, [search, status, lossOnly, page, version])
+  }, [filters, page, version])
+
+  function updateFilter<K extends keyof OrganizationFilters>(key: K, value: OrganizationFilters[K]) {
+    setFilters((current) => ({ ...current, [key]: value }))
+    setPage(1)
+    setSelectedIds([])
+  }
 
   async function save(path: string, method: 'POST' | 'PATCH', body: object) {
     setBusy(true)
@@ -82,27 +106,112 @@ export default function Organizations() {
     save(id ? `/organizations/${id}` : '/organizations', id ? 'PATCH' : 'POST', data)
   }
 
+  async function bulkManage() {
+    if (!bulkOperation || selectedIds.length === 0) return
+    if (bulkOperation === 'delete' && !window.confirm(`Delete ${selectedIds.length} selected organizations?`)) return
+
+    setBusy(true)
+    setError('')
+    try {
+      await api('/organizations/bulk', {
+        method: 'POST',
+        body: JSON.stringify({ organization_ids: selectedIds, operation: bulkOperation }),
+      })
+      setSelectedIds([])
+      setBulkOperation('')
+      setVersion((current) => current + 1)
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Bulk update failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function remove(organization: Organization) {
+    if (!window.confirm(`Delete ${organization.name}? This will hide it from active organization lists.`)) return
+    setBusy(true)
+    setError('')
+    try {
+      await api(`/organizations/${organization.id}`, { method: 'DELETE' })
+      setSelectedIds((ids) => ids.filter((id) => id !== organization.id))
+      setVersion((current) => current + 1)
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Delete failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function exportCsv() {
+    setError('')
+    try {
+      const params = new URLSearchParams()
+      Object.entries(filters).forEach(([key, value]) => {
+        if (!value || key === 'profitability') return
+        params.set(key, value)
+      })
+      if (filters.profitability === 'profit') params.set('profit_only', '1')
+      if (filters.profitability === 'loss') params.set('loss_only', '1')
+      const response = await fetch(`/api/organizations/export?${params}`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}`, Accept: 'text/csv' },
+      })
+      if (!response.ok) throw new Error('Could not export organizations.')
+
+      const url = URL.createObjectURL(await response.blob())
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'organizations.csv'
+      link.click()
+      URL.revokeObjectURL(url)
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Export failed')
+    }
+  }
+
   return (
     <>
       <h2>Organizations</h2>
 
       <div className="toolbar">
-        <input className="toolbar-search" type="search" placeholder="Search name or email" value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(1) }} />
-        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}>
+        <input className="toolbar-search" type="search" placeholder="Search name or email" value={filters.search}
+          onChange={(e) => updateFilter('search', e.target.value)} />
+        <select aria-label="Filter by organization status" value={filters.status} onChange={(e) => updateFilter('status', e.target.value)}>
           <option value="">All statuses</option>
           <option value="active">Active</option>
           <option value="inactive">Inactive</option>
         </select>
-        {canSeeFinance && (
-          <label>
-            <input type="checkbox" checked={lossOnly}
-              onChange={(e) => { setLossOnly(e.target.checked); setPage(1) }} />
-            Loss-making only
-          </label>
-        )}
+        <label className="filter-field compact-filter"><span>Created from</span>
+          <input type="date" value={filters.created_from} onChange={(e) => updateFilter('created_from', e.target.value)} />
+        </label>
+        <label className="filter-field compact-filter"><span>Created to</span>
+          <input type="date" value={filters.created_to} onChange={(e) => updateFilter('created_to', e.target.value)} />
+        </label>
+        <select aria-label="Filter by SMS" value={filters.sms_enabled} onChange={(e) => updateFilter('sms_enabled', e.target.value)}>
+          <option value="">SMS: any</option><option value="1">SMS enabled</option><option value="0">SMS disabled</option>
+        </select>
+        <select aria-label="Filter by call transfer" value={filters.call_transfer_enabled} onChange={(e) => updateFilter('call_transfer_enabled', e.target.value)}>
+          <option value="">Transfer: any</option><option value="1">Transfer enabled</option><option value="0">Transfer disabled</option>
+        </select>
+        <select aria-label="Filter by caller memory" value={filters.caller_memory_enabled} onChange={(e) => updateFilter('caller_memory_enabled', e.target.value)}>
+          <option value="">Memory: any</option><option value="1">Memory enabled</option><option value="0">Memory disabled</option>
+        </select>
+        {canSeeFinance && <select aria-label="Filter by profitability" value={filters.profitability}
+          onChange={(e) => updateFilter('profitability', e.target.value)}>
+          <option value="">Profitability: any</option><option value="profit">Profit-making</option><option value="loss">Loss-making</option>
+        </select>}
+        <button className="button-secondary" onClick={exportCsv}>Export CSV</button>
         {canManage && <button className="button-primary" onClick={() => { setError(''); setForm({ name: '', email: '', phone: '' }) }}>Add organization</button>}
       </div>
+
+      {canManage && selectedIds.length > 0 && <div className="bulk-toolbar">
+        <span>{selectedIds.length} selected</span>
+        <select aria-label="Bulk organization action" value={bulkOperation} onChange={(e) => setBulkOperation(e.target.value)}>
+          <option value="">Choose action</option><option value="activate">Activate</option>
+          <option value="deactivate">Deactivate</option><option value="delete">Delete</option>
+        </select>
+        <button className="button-primary" disabled={busy || !bulkOperation} onClick={bulkManage}>Apply to selected</button>
+        <button className="button-secondary" disabled={busy} onClick={() => setSelectedIds([])}>Clear selection</button>
+      </div>}
 
       {error && !form && <p className="form-error" role="alert">{error}</p>}
 
@@ -148,18 +257,29 @@ export default function Organizations() {
             <table>
               <thead>
                 <tr>
+                  {canManage && <th><input type="checkbox" aria-label="Select all organizations on this page"
+                    checked={result.data.length > 0 && result.data.every((org) => selectedIds.includes(org.id))}
+                    onChange={(event) => setSelectedIds((ids) => event.target.checked
+                      ? [...new Set([...ids, ...result.data.map((org) => org.id)])]
+                      : ids.filter((id) => !result.data.some((org) => org.id === id)))} /></th>}
                   <th>Name</th>
                   <th>Email</th>
                   <th>Agents</th>
                   {canSeeCredits && <th>Wallet credits</th>}
                   {canSeeFinance && <th>Profit</th>}
                   {toggles.map((t) => <th key={t.key}>{t.label}</th>)}
-                  {canManage && <th />}
+                  <th>Details</th>
+                  {canManage && <th>Actions</th>}
                 </tr>
               </thead>
               <tbody>
                 {result.data.map((org) => (
                   <tr key={org.id}>
+                    {canManage && <td><input type="checkbox" aria-label={`Select ${org.name}`}
+                      checked={selectedIds.includes(org.id)}
+                      onChange={(event) => setSelectedIds((ids) => event.target.checked
+                        ? [...ids, org.id]
+                        : ids.filter((id) => id !== org.id))} /></td>}
                     <td>{org.name}</td>
                     <td>{org.email}</td>
                     <td>{org.agents_count}</td>
@@ -167,16 +287,18 @@ export default function Organizations() {
                     {canSeeFinance && <td>${((org.profit_cents ?? 0) / 100).toFixed(2)}</td>}
                     {toggles.map((t) => (
                       <td key={t.key}>
-                        <input type="checkbox" aria-label={`${t.label} for ${org.name}`}
+                        <ToggleSwitch compact label={`${t.label} for ${org.name}`}
                           checked={org[t.key]} disabled={!canManage || busy}
-                          onChange={(e) => save(`/organizations/${org.id}`, 'PATCH', { [t.key]: e.target.checked })} />
+                          onChange={(checked) => save(`/organizations/${org.id}`, 'PATCH', { [t.key]: checked })} />
                       </td>
                     ))}
+                    <td><Link className="button-link" to={`/organizations/${org.id}`}>View details</Link></td>
                     {canManage && (
-                      <td>
+                      <td className="row-actions">
                         <button className="button-secondary" onClick={() => { setError(''); setForm({ id: org.id, name: org.name, email: org.email, phone: org.phone ?? '' }) }}>
                           Edit
                         </button>
+                        <button className="button-danger" disabled={busy} onClick={() => remove(org)}>Delete</button>
                       </td>
                     )}
                   </tr>
@@ -188,9 +310,9 @@ export default function Organizations() {
           {result.total === 0 && <p>No organizations found.</p>}
 
           <div className="toolbar">
-            <button disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
+            <button disabled={page <= 1} onClick={() => { setSelectedIds([]); setPage(page - 1) }}>Previous</button>
             <span>Page {result.current_page} of {result.last_page} ({result.total} total)</span>
-            <button disabled={page >= result.last_page} onClick={() => setPage(page + 1)}>Next</button>
+            <button disabled={page >= result.last_page} onClick={() => { setSelectedIds([]); setPage(page + 1) }}>Next</button>
           </div>
         </>
       )}

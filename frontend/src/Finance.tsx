@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react'
 import { api } from './api'
 
 type Totals = { calls: number; revenue_cents: number; cost_cents: number; profit_cents: number }
-type Row = Totals & { organization_id: number; organization: string }
-type Report = { totals: Totals; rows: Row[] }
+type Row = Totals & { organization_id: number; organization: string; margin_percent: number | null }
+type LedgerRow = Totals & { id: number; organization_id: number; organization: string; agent_id: number; agent: string; occurred_at: string }
+type Paginated<T> = { data: T[]; current_page: number; last_page: number; total: number }
+type Report = { totals: Totals; rows: Row[]; ledger: Paginated<LedgerRow> }
 type Org = { id: number; name: string }
+type Agent = { id: number; name: string; organization?: { name: string } }
 const PAGE_SIZE = 10
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
@@ -18,23 +21,32 @@ export default function Finance() {
     from: toDate(new Date(new Date().getFullYear(), 0, 1)),
     to: toDate(new Date()),
     organization_id: '',
-    loss_only: false,
+    agent_id: '',
+    profitability: '',
   })
   const [orgs, setOrgs] = useState<Org[]>([])
+  const [agents, setAgents] = useState<Agent[]>([])
   const [report, setReport] = useState<Report | null>(null)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
+  const [ledgerPage, setLedgerPage] = useState(1)
   const [error, setError] = useState('')
   const [downloading, setDownloading] = useState(false)
 
   const params = new URLSearchParams({ from: filters.from, to: filters.to })
   if (filters.organization_id) params.set('organization_id', filters.organization_id)
-  if (filters.loss_only) params.set('loss_only', '1')
+  if (filters.agent_id) params.set('agent_id', filters.agent_id)
+  if (filters.profitability === 'loss') params.set('loss_only', '1')
+  if (filters.profitability === 'profit') params.set('profit_only', '1')
+  params.set('ledger_page', String(ledgerPage))
   const query = params.toString()
 
   useEffect(() => {
     api<{ data: Org[] }>('/organizations?per_page=100')
       .then((r) => setOrgs(r.data))
+      .catch((e: Error) => setError(e.message))
+    api<Agent[]>('/finance/agents')
+      .then(setAgents)
       .catch((e: Error) => setError(e.message))
   }, [])
 
@@ -51,6 +63,7 @@ export default function Finance() {
   function change(values: Partial<typeof filters>) {
     setFilters((f) => ({ ...f, ...values }))
     setPage(1)
+    setLedgerPage(1)
   }
 
   const matchingRows = report?.rows.filter((row) => row.organization.toLowerCase().includes(search.trim().toLowerCase())) ?? []
@@ -60,11 +73,11 @@ export default function Finance() {
   const lastVisibleRow = Math.min(page * PAGE_SIZE, matchingRows.length)
 
   // A plain link can't send the Bearer token, so fetch the file first
-  async function download() {
+  async function download(endpoint: string, filename: string) {
     setDownloading(true)
     setError('')
     try {
-      const res = await fetch(`/api/finance/report/export?${query}`, {
+      const res = await fetch(`/api${endpoint}?${query}`, {
         headers: {
           Accept: 'application/json',
           Authorization: `Bearer ${localStorage.getItem('token')}`,
@@ -75,7 +88,7 @@ export default function Finance() {
       const url = URL.createObjectURL(await res.blob())
       const link = document.createElement('a')
       link.href = url
-      link.download = `finance_${filters.from}_${filters.to}.csv`
+      link.download = filename
       link.click()
       URL.revokeObjectURL(url)
     } catch (e) {
@@ -106,18 +119,31 @@ export default function Finance() {
           </select>
         </label>
         <label className="filter-field">
+          <span>Agent</span>
+          <select className="filter-control" value={filters.agent_id} onChange={(e) => change({ agent_id: e.target.value })}>
+            <option value="">All agents</option>
+            {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}{agent.organization ? ` · ${agent.organization.name}` : ''}</option>)}
+          </select>
+        </label>
+        <label className="filter-field">
+          <span>Profitability</span>
+          <select className="filter-control" value={filters.profitability} onChange={(e) => change({ profitability: e.target.value })}>
+            <option value="">All results</option><option value="profit">Profit-making only</option><option value="loss">Loss-making only</option>
+          </select>
+        </label>
+        <label className="filter-field">
           <span>Search organization</span>
           <input className="filter-control" type="search" placeholder="Enter a name" value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1) }} />
         </label>
-        <label className="finance-checkbox">
-          <input type="checkbox" checked={filters.loss_only}
-            onChange={(e) => change({ loss_only: e.target.checked })} />
-          <span>Loss-making only</span>
-        </label>
-        <button className="button-primary finance-export" onClick={download} disabled={downloading || !report}>
-          {downloading ? 'Exporting…' : 'Export CSV'}
-        </button>
+        <div className="finance-export-actions">
+          <button className="button-secondary" onClick={() => download('/finance/report/export', `finance_${filters.from}_${filters.to}.csv`)} disabled={downloading || !report}>
+            {downloading ? 'Exporting…' : 'Export totals'}
+          </button>
+          <button className="button-primary" onClick={() => download('/finance/ledger/export', `call_ledger_${filters.from}_${filters.to}.csv`)} disabled={downloading || !report}>
+            {downloading ? 'Exporting…' : 'Export ledger'}
+          </button>
+        </div>
       </section>
 
       {error && <p role="alert">{error}</p>}
@@ -135,7 +161,7 @@ export default function Finance() {
           <div className="table-wrap">
             <table>
               <thead>
-                <tr><th>Organization</th><th>Calls</th><th>Revenue</th><th>Cost</th><th>Profit</th></tr>
+                <tr><th>Organization</th><th>Calls</th><th>Revenue</th><th>Cost</th><th>Profit / loss</th><th>Margin</th></tr>
               </thead>
               <tbody>
                 {visibleRows.map((row) => (
@@ -145,6 +171,7 @@ export default function Finance() {
                     <td>{format(row.revenue_cents)}</td>
                     <td>{format(row.cost_cents)}</td>
                     <td className={row.profit_cents < 0 ? 'loss' : ''}>{format(row.profit_cents)}</td>
+                    <td>{row.margin_percent === null ? '—' : `${row.margin_percent.toFixed(2)}%`}</td>
                   </tr>
                 ))}
               </tbody>
@@ -167,6 +194,34 @@ export default function Finance() {
               </button>
             </div>
           </div>
+
+          <section className="finance-ledger-section">
+            <div className="section-heading-row">
+              <div><h3>Per-call ledger</h3><p>Call-level cost, revenue, and profit for the selected period.</p></div>
+            </div>
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>Date</th><th>Organization</th><th>Agent</th><th>Cost</th><th>Revenue</th><th>Profit / loss</th></tr></thead>
+                <tbody>{report.ledger.data.map((entry) => (
+                  <tr key={entry.id}>
+                    <td>{new Date(entry.occurred_at).toLocaleString()}</td>
+                    <td>{entry.organization}</td><td>{entry.agent}</td>
+                    <td>{format(entry.cost_cents)}</td><td>{format(entry.revenue_cents)}</td>
+                    <td className={entry.profit_cents < 0 ? 'loss' : ''}>{format(entry.profit_cents)}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+            {report.ledger.data.length === 0 && <p className="empty-state">No calls match these filters.</p>}
+            <div className="pagination-bar">
+              <span className="pagination-summary">Showing {report.ledger.data.length} of {report.ledger.total} calls</span>
+              <div className="pagination-controls" aria-label="Call ledger pages">
+                <button className="pagination-button" disabled={ledgerPage <= 1} onClick={() => setLedgerPage((current) => current - 1)}>Previous</button>
+                <span className="pagination-page">Page {report.ledger.current_page} of {report.ledger.last_page}</span>
+                <button className="pagination-button" disabled={ledgerPage >= report.ledger.last_page} onClick={() => setLedgerPage((current) => current + 1)}>Next</button>
+              </div>
+            </div>
+          </section>
         </>
       )}
     </>

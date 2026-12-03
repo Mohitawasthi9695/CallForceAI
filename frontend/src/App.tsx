@@ -8,6 +8,8 @@ import Packages from './Packages'
 import Finance from './Finance'
 import Campaigns from './Campaigns'
 import AuditLogs from './AuditLogs'
+import OrganizationDetail from './OrganizationDetail'
+import CampaignDetail from './CampaignDetail'
 
 
 const pages = [
@@ -76,6 +78,8 @@ export default function App() {
       <Route path="/payment/success" element={<PaymentResult succeeded />} />
       <Route path="/payment/cancel" element={<PaymentResult succeeded={false} />} />
       <Route element={<Layout />}>
+        <Route path="/organizations/:organizationId" element={<OrganizationDetail />} />
+        <Route path="/campaigns/:campaignId" element={<CampaignDetail />} />
         {pages.map((p) => (
           <Route
             key={p.path}
