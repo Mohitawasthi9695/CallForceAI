@@ -100,29 +100,45 @@ export default function Campaigns() {
     <>
       <h2>Campaigns</h2>
 
-      <div className="toolbar">
-        <input className="toolbar-search" type="search" placeholder="Search campaigns" value={filters.search}
-          onChange={(event) => updateFilter('search', event.target.value)} />
-        <select aria-label="Filter campaign status" value={filters.status} onChange={(event) => updateFilter('status', event.target.value)}>
-          <option value="">All statuses</option>
-          {['draft', 'running', 'paused', 'stopped', 'completed'].map((status) => <option key={status} value={status}>{status}</option>)}
-        </select>
-        <select aria-label="Filter by agent" value={filters.agent_id} onChange={(event) => updateFilter('agent_id', event.target.value)}>
-          <option value="">All agents</option>
-          {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
-        </select>
-        <select aria-label="Filter by organization" value={filters.organization_id} onChange={(event) => updateFilter('organization_id', event.target.value)}>
-          <option value="">All organizations</option>
-          {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
-        </select>
-        <label className="filter-field compact-filter"><span>From date</span>
-          <input type="date" value={filters.from} onChange={(event) => updateFilter('from', event.target.value)} />
+      <section className="finance-filters campaign-filters" aria-label="Filter campaigns">
+        <label className="filter-field">
+          <span>Search campaigns</span>
+          <input className="filter-control" type="search" placeholder="Enter a campaign name" value={filters.search}
+            onChange={(event) => updateFilter('search', event.target.value)} />
         </label>
-        <label className="filter-field compact-filter"><span>To date</span>
-          <input type="date" value={filters.to} onChange={(event) => updateFilter('to', event.target.value)} />
+        <label className="filter-field">
+          <span>Status</span>
+          <select className="filter-control" aria-label="Filter campaign status" value={filters.status} onChange={(event) => updateFilter('status', event.target.value)}>
+            <option value="">All statuses</option>
+            {['draft', 'running', 'paused', 'stopped', 'completed'].map((status) => <option key={status} value={status}>{status}</option>)}
+          </select>
         </label>
-        <button className="button-primary" onClick={() => { setError(''); setOutboundNumber(''); setShowCreate(true) }}>Create campaign</button>
-      </div>
+        <label className="filter-field">
+          <span>Agent</span>
+          <select className="filter-control" aria-label="Filter by agent" value={filters.agent_id} onChange={(event) => updateFilter('agent_id', event.target.value)}>
+            <option value="">All agents</option>
+            {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
+          </select>
+        </label>
+        <label className="filter-field">
+          <span>Organization</span>
+          <select className="filter-control" aria-label="Filter by organization" value={filters.organization_id} onChange={(event) => updateFilter('organization_id', event.target.value)}>
+            <option value="">All organizations</option>
+            {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
+          </select>
+        </label>
+        <label className="filter-field">
+          <span>From date</span>
+          <input className="filter-control" type="date" value={filters.from} onChange={(event) => updateFilter('from', event.target.value)} />
+        </label>
+        <label className="filter-field">
+          <span>To date</span>
+          <input className="filter-control" type="date" value={filters.to} onChange={(event) => updateFilter('to', event.target.value)} />
+        </label>
+        <div className="campaign-filter-actions">
+          <button className="button-primary" onClick={() => { setError(''); setOutboundNumber(''); setShowCreate(true) }}>Create campaign</button>
+        </div>
+      </section>
 
       {error && !showCreate && <p className="form-error" role="alert">{error}</p>}
       {showCreate && (
@@ -156,11 +172,20 @@ export default function Campaigns() {
                   pattern="\+[1-9][0-9]{7,14}" onChange={(event) => setOutboundNumber(event.target.value)} />
                 <small>Use E.164 format. This number will be used as the caller ID.</small>
               </label>
-              <label className="form-field form-field-wide">
-                <span>Contact list (CSV or XLSX) <span className="required-mark">*</span></span>
-                <input name="file" type="file" accept=".csv,.xlsx,text/csv" required />
-                <small>Include a <code>phone</code> column in E.164 format. Optional columns: <code>name</code>, <code>context</code>, and custom fields.</small>
-              </label>
+              <div className="form-field form-field-wide">
+                <div className="campaign-file-heading">
+                  <label className="campaign-file-label" htmlFor="campaign-contact-file">
+                    Contact list (CSV or XLSX) <span className="required-mark">*</span>
+                  </label>
+                  <a className="button-link campaign-template-link" href="/samples/campaign-contacts-sample.xlsx" download aria-label="Download sample Excel file">
+                    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                      <path d="M10 2.5v9m0 0 3.5-3.5M10 11.5 6.5 8M3.5 13v3.25c0 .69.56 1.25 1.25 1.25h10.5c.69 0 1.25-.56 1.25-1.25V13" />
+                    </svg>
+                    <span>Sample File</span>
+                  </a>
+                </div>
+                <input id="campaign-contact-file" name="file" type="file" accept=".csv,.xlsx,text/csv" required />
+              </div>
             </div>
           </section>
         </FormModal>

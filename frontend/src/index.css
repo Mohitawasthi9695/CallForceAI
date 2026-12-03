@@ -67,6 +67,13 @@ button:focus-visible {
   gap: 12px;
 }
 
+.login input:not([type='checkbox']):not([type='file']) {
+  box-sizing: border-box;
+  min-height: 0;
+  height: 40px;
+  padding: 8px 12px;
+}
+
 .layout {
   display: flex;
   min-height: 100vh;
@@ -253,6 +260,43 @@ button:focus-visible {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.campaign-filter-actions {
+  display: flex;
+  align-items: end;
+  min-height: 44px;
+}
+
+.campaign-template-link {
+  min-height: 32px;
+  gap: 6px;
+  padding: 5px 9px;
+  font-size: 0.8rem;
+}
+
+.campaign-file-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.campaign-file-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.campaign-template-link svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
 }
 
 .button-primary,
@@ -858,6 +902,10 @@ td {
   }
 
   .organization-filter-actions {
+    width: 100%;
+  }
+
+  .campaign-filter-actions {
     width: 100%;
   }
 

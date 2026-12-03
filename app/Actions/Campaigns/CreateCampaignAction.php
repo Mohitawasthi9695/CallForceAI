@@ -177,6 +177,7 @@ class CreateCampaignAction
                 $sharedXml->registerXPathNamespace('x', 'http://schemas.openxmlformats.org/spreadsheetml/2006/main');
 
                 foreach ($sharedXml->xpath('//x:si') ?: [] as $stringItem) {
+                    $stringItem->registerXPathNamespace('x', 'http://schemas.openxmlformats.org/spreadsheetml/2006/main');
                     $parts = $stringItem->xpath('.//x:t') ?: [];
                     $sharedStrings[] = implode('', array_map('strval', $parts));
                 }
@@ -200,9 +201,11 @@ class CreateCampaignAction
         $rows = [];
 
         foreach ($sheet->xpath('//x:sheetData/x:row') ?: [] as $excelRow) {
+            $excelRow->registerXPathNamespace('x', 'http://schemas.openxmlformats.org/spreadsheetml/2006/main');
             $values = [];
 
             foreach ($excelRow->xpath('./x:c') ?: [] as $cell) {
+                $cell->registerXPathNamespace('x', 'http://schemas.openxmlformats.org/spreadsheetml/2006/main');
                 $attributes = $cell->attributes();
                 $reference = (string) ($attributes['r'] ?? '');
                 preg_match('/^[A-Z]+/', strtoupper($reference), $columnMatch);
