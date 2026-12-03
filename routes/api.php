@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\CampaignController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\FinanceController;
 use App\Http\Controllers\Api\OrganizationController;
+use App\Http\Controllers\Api\StripeWebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
@@ -25,3 +26,4 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/campaigns/{campaign}/start', [CampaignController::class, 'start']);
     });
 });
+Route::post('/webhooks/stripe', StripeWebhookController::class);
