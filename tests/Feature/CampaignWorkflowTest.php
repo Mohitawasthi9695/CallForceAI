@@ -1,8 +1,10 @@
 <?php
 
+use App\Actions\Audit\LogAuditEventAction;
 use App\Enums\UserRole;
 use App\Jobs\CallContactJob;
 use App\Models\Agent;
+use App\Models\CallTransaction;
 use App\Models\Campaign;
 use App\Models\CampaignContact;
 use App\Models\Organization;
@@ -89,4 +91,21 @@ it('does not allow finance users to control campaigns', function () {
     Sanctum::actingAs(User::factory()->create(['role' => UserRole::Finance]));
 
     $this->postJson("/api/campaigns/{$campaign->id}/stop")->assertForbidden();
+});
+
+it('writes a finance transaction for each simulated campaign call', function () {
+    $organization = Organization::factory()->create(['wallet_credits' => 50000, 'is_active' => true]);
+    $agent = Agent::factory()->for($organization)->create(['direction' => 'outbound', 'is_active' => true]);
+    $campaign = Campaign::create([
+        'organization_id' => $organization->id,
+        'agent_id' => $agent->id,
+        'name' => 'Ledger campaign',
+        'status' => 'running',
+    ]);
+    $contact = $campaign->contacts()->create(['name' => 'Test contact', 'phone' => '+14155552671']);
+
+    (new CallContactJob($contact->id))->handle(app(LogAuditEventAction::class));
+
+    expect(CallTransaction::query()->where('organization_id', $organization->id)->count())->toBe(1)
+        ->and($organization->fresh()->wallet_credits)->toBeLessThan(50000);
 });

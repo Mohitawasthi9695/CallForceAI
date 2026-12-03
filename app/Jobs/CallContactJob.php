@@ -109,7 +109,7 @@ class CallContactJob implements ShouldQueue
             $cost = random_int(20, 200);
             $revenue = (int) round($cost * 1.4);
 
-            if ($outcome <= 55 && $organization->wallet_credits < $revenue) {
+            if ($organization->wallet_credits < $revenue) {
                 $campaign->update(['status' => 'paused']);
                 $audit->execute('campaign.paused', $campaign, ['status' => 'running'], ['status' => 'paused'], ['reason' => 'insufficient_credits']);
 
@@ -135,6 +135,15 @@ class CallContactJob implements ShouldQueue
             $retryable = in_array($status, ['failed', 'unanswered'], true)
                 && $attempts < (int) config('calls.campaign_contact_attempts', 3);
 
+            CallTransaction::create([
+                'organization_id' => $organization->id,
+                'agent_id' => $campaign->agent_id,
+                'cost_cents' => $cost,
+                'revenue_cents' => $revenue,
+                'occurred_at' => now(),
+            ]);
+            $organization->decrement('wallet_credits', $revenue);
+
             if ($retryable) {
                 $contact->update([
                     'status' => 'pending',
@@ -151,17 +160,6 @@ class CallContactJob implements ShouldQueue
                 'duration_seconds' => $contact->duration_seconds + $duration,
                 'failure_reason' => in_array($status, ['failed', 'unanswered'], true) ? $status : null,
             ]);
-
-            if ($status === 'ended') {
-                CallTransaction::create([
-                    'organization_id' => $organization->id,
-                    'agent_id' => $campaign->agent_id,
-                    'cost_cents' => $cost,
-                    'revenue_cents' => $revenue,
-                    'occurred_at' => now(),
-                ]);
-                $organization->decrement('wallet_credits', $revenue);
-            }
 
             $this->completeCampaignIfFinished($campaign, $audit);
         }, 3);
