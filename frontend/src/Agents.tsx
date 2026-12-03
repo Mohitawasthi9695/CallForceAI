@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
+import FormModal from './FormModal'
 
 const voices = ['alloy', 'nova', 'echo', 'shimmer']
 const languages = ['en', 'hi', 'ta', 'bn']
@@ -113,7 +114,7 @@ export default function Agents() {
             <h2>Agents</h2>
 
             <div className="toolbar">
-                <input placeholder="Search name" value={filters.search} onChange={(e) => filter('search', e.target.value)} />
+                <input className="toolbar-search" type="search" placeholder="Search name" value={filters.search} onChange={(e) => filter('search', e.target.value)} />
                 <select value={filters.direction} onChange={(e) => filter('direction', e.target.value)}>
                     <option value="">All directions</option>
                     <option value="inbound">Inbound</option>
@@ -129,63 +130,118 @@ export default function Agents() {
                     <option value="active">Active</option>
                     <option value="inactive">Inactive</option>
                 </select>
-                <button onClick={() => { setError(''); setForm(empty) }}>Add agent</button>
+                <button className="button-primary" onClick={() => { setError(''); setForm(empty) }}>Add agent</button>
             </div>
 
-            {error && <p role="alert">{error}</p>}
+            {error && !form && <p className="form-error" role="alert">{error}</p>}
 
             {form && (
-                <form className="toolbar" onSubmit={submit}>
-                    {!form.id && (
-                        <select value={form.organization_id} required onChange={(e) => change({ organization_id: e.target.value })}>
-                            <option value="">Select organization</option>
-                            {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-                        </select>
-                    )}
-                    <input placeholder="Name" value={form.name} required onChange={(e) => change({ name: e.target.value })} />
-                    <select value={form.voice} onChange={(e) => change({ voice: e.target.value })}>
-                        {voices.map((v) => <option key={v}>{v}</option>)}
-                    </select>
-                    <select value={form.direction} onChange={(e) => change({ direction: e.target.value })}>
-                        <option value="inbound">Inbound</option>
-                        <option value="outbound">Outbound</option>
-                    </select>
-                    <select value={form.call_type} onChange={(e) => change({ call_type: e.target.value })}>
-                        <option value="web">Web</option>
-                        <option value="sip">SIP</option>
-                    </select>
-                    <input placeholder="Phone (+91...)" value={form.phone_number} required={form.call_type === 'sip'}
-                        onChange={(e) => change({ phone_number: e.target.value })} />
+                <FormModal
+                    title={form.id ? 'Edit agent' : 'Add agent'}
+                    description="Configure the agent’s organization, voice, and call handling. Required fields are marked with an asterisk."
+                    onClose={() => setForm(null)}
+                    onSubmit={submit}
+                    submitLabel={form.id ? 'Save changes' : 'Create agent'}
+                    busy={busy}
+                    error={error}
+                >
+                    <section className="form-section" aria-labelledby="agent-profile-heading">
+                        <div className="form-section-heading">
+                            <h3 id="agent-profile-heading">Agent profile</h3>
+                            <p>Choose which organization this agent belongs to and how it is reached.</p>
+                        </div>
+                        <div className="form-grid">
+                            <label className="form-field">
+                                <span>Organization <span className="required-mark">*</span></span>
+                                <select autoFocus={!form.id} value={form.organization_id} required onChange={(e) => change({ organization_id: e.target.value })}>
+                                    <option value="">Select organization</option>
+                                    {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                                </select>
+                            </label>
+                            <label className="form-field">
+                                <span>Agent name <span className="required-mark">*</span></span>
+                                <input autoFocus={!!form.id} autoComplete="name" placeholder="e.g. Customer Care" value={form.name} required maxLength={255}
+                                    onChange={(e) => change({ name: e.target.value })} />
+                            </label>
+                            <label className="form-field">
+                                <span>Call direction</span>
+                                <select value={form.direction} onChange={(e) => change({ direction: e.target.value })}>
+                                    <option value="inbound">Inbound</option>
+                                    <option value="outbound">Outbound</option>
+                                </select>
+                            </label>
+                            <label className="form-field">
+                                <span>Connection type</span>
+                                <select value={form.call_type} onChange={(e) => change({ call_type: e.target.value })}>
+                                    <option value="web">Web</option>
+                                    <option value="sip">SIP</option>
+                                </select>
+                            </label>
+                            <label className="form-field form-field-wide">
+                                <span>Phone number {form.call_type === 'sip' && <span className="required-mark">*</span>}</span>
+                                <input type="tel" autoComplete="tel" placeholder="+1 555 0100" value={form.phone_number} required={form.call_type === 'sip'}
+                                    onChange={(e) => change({ phone_number: e.target.value })} />
+                                <small>{form.call_type === 'sip' ? 'Enter the phone number assigned to this SIP agent.' : 'Optional for web agents.'}</small>
+                            </label>
+                        </div>
+                    </section>
 
-                    {languages.map((lang) => (
-                        <label key={lang}>
-                            <input type="checkbox" checked={form.languages.includes(lang)}
-                                onChange={(e) => change({
-                                    languages: e.target.checked
-                                        ? [...form.languages, lang]
-                                        : form.languages.filter((l) => l !== lang),
-                                })} />
-                            {lang}
-                        </label>
-                    ))}
+                    <section className="form-section" aria-labelledby="agent-voice-heading">
+                        <div className="form-section-heading">
+                            <h3 id="agent-voice-heading">Voice &amp; languages</h3>
+                            <p>Select the voice and languages this agent can use.</p>
+                        </div>
+                        <div className="form-grid">
+                            <label className="form-field">
+                                <span>Voice</span>
+                                <select value={form.voice} onChange={(e) => change({ voice: e.target.value })}>
+                                    {voices.map((v) => <option key={v} value={v}>{v[0].toUpperCase() + v.slice(1)}</option>)}
+                                </select>
+                            </label>
+                            <fieldset className="form-field form-field-wide choice-fieldset">
+                                <legend>Languages</legend>
+                                <div className="choice-list">
+                                    {languages.map((lang) => (
+                                        <label className="choice-card" key={lang}>
+                                            <input type="checkbox" checked={form.languages.includes(lang)}
+                                                onChange={(e) => change({
+                                                    languages: e.target.checked
+                                                        ? [...form.languages, lang]
+                                                        : form.languages.filter((l) => l !== lang),
+                                                })} />
+                                            <span>{lang.toUpperCase()}</span>
+                                        </label>
+                                    ))}
+                                </div>
+                            </fieldset>
+                        </div>
+                    </section>
 
-                    <label>
-                        <input type="checkbox" checked={form.is_active} onChange={(e) => change({ is_active: e.target.checked })} />
-                        Active
-                    </label>
-                    <label>
-                        <input type="checkbox" checked={form.call_transfer_enabled}
-                            onChange={(e) => change({ call_transfer_enabled: e.target.checked })} />
-                        Call transfer
-                    </label>
-                    {form.call_transfer_enabled && (
-                        <input placeholder="Transfer number" value={form.transfer_number} required
-                            onChange={(e) => change({ transfer_number: e.target.value })} />
-                    )}
-
-                    <button disabled={busy}>{form.id ? 'Update' : 'Create'}</button>
-                    <button type="button" onClick={() => setForm(null)}>Cancel</button>
-                </form>
+                    <section className="form-section" aria-labelledby="agent-routing-heading">
+                        <div className="form-section-heading">
+                            <h3 id="agent-routing-heading">Call handling</h3>
+                            <p>Set whether this agent can accept calls and transfer them to another number.</p>
+                        </div>
+                        <div className="form-grid">
+                            <label className="switch-card">
+                                <input type="checkbox" checked={form.is_active} onChange={(e) => change({ is_active: e.target.checked })} />
+                                <span><strong>Agent active</strong><small>Allow this agent to handle calls.</small></span>
+                            </label>
+                            <label className="switch-card">
+                                <input type="checkbox" checked={form.call_transfer_enabled}
+                                    onChange={(e) => change({ call_transfer_enabled: e.target.checked })} />
+                                <span><strong>Call transfer</strong><small>Allow calls to be transferred to a phone number.</small></span>
+                            </label>
+                            {form.call_transfer_enabled && (
+                                <label className="form-field form-field-wide">
+                                    <span>Transfer number <span className="required-mark">*</span></span>
+                                    <input autoComplete="tel" type="tel" placeholder="+1 555 0100" value={form.transfer_number} required
+                                        onChange={(e) => change({ transfer_number: e.target.value })} />
+                                </label>
+                            )}
+                        </div>
+                    </section>
+                </FormModal>
             )}
 
             {!result ? <p>Loading…</p> : (
@@ -209,8 +265,8 @@ export default function Agents() {
                                         <td>{a.phone_number ?? '-'}</td>
                                         <td>{a.is_active ? 'Active' : 'Inactive'}</td>
                                         <td>
-                                            <button onClick={() => edit(a)}>Edit</button>{' '}
-                                            <button disabled={busy} onClick={() => remove(a)}>Delete</button>
+                                            <button className="button-secondary" onClick={() => edit(a)}>Edit</button>{' '}
+                                            <button className="button-danger" disabled={busy} onClick={() => remove(a)}>Delete</button>
                                         </td>
                                     </tr>
                                 ))}

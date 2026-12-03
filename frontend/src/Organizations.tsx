@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import { useAuth } from './auth'
+import FormModal from './FormModal'
 
 const toggles = [
   { key: 'is_active', label: 'Active' },
@@ -86,7 +87,7 @@ export default function Organizations() {
       <h2>Organizations</h2>
 
       <div className="toolbar">
-        <input placeholder="Search name or email" value={search}
+        <input className="toolbar-search" type="search" placeholder="Search name or email" value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1) }} />
         <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}>
           <option value="">All statuses</option>
@@ -100,24 +101,45 @@ export default function Organizations() {
             Loss-making only
           </label>
         )}
-        {canManage && (
-          <button onClick={() => setForm({ name: '', email: '', phone: '' })}>Add organization</button>
-        )}
+        {canManage && <button className="button-primary" onClick={() => { setError(''); setForm({ name: '', email: '', phone: '' }) }}>Add organization</button>}
       </div>
 
-      {error && <p role="alert">{error}</p>}
+      {error && !form && <p className="form-error" role="alert">{error}</p>}
 
       {form && (
-        <form className="toolbar" onSubmit={submit}>
-          <input placeholder="Name" value={form.name} required
-            onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <input placeholder="Email" type="email" value={form.email} required
-            onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          <input placeholder="Phone" value={form.phone}
-            onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-          <button disabled={busy}>{form.id ? 'Update' : 'Create'}</button>
-          <button type="button" onClick={() => setForm(null)}>Cancel</button>
-        </form>
+        <FormModal
+          title={form.id ? 'Edit organization' : 'Add organization'}
+          description="Set the organization’s contact details. You can manage its services and credits from the organization list."
+          onClose={() => setForm(null)}
+          onSubmit={submit}
+          submitLabel={form.id ? 'Save changes' : 'Create organization'}
+          busy={busy}
+          error={error}
+        >
+          <section className="form-section" aria-labelledby="organization-details-heading">
+            <div className="form-section-heading">
+              <h3 id="organization-details-heading">Organization details</h3>
+              <p>These details help your team identify and contact the organization.</p>
+            </div>
+            <div className="form-grid">
+              <label className="form-field form-field-wide">
+                <span>Organization name <span className="required-mark">*</span></span>
+                <input autoFocus name="name" autoComplete="organization" placeholder="e.g. Acme Support" value={form.name} required maxLength={255}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              </label>
+              <label className="form-field">
+                <span>Contact email <span className="required-mark">*</span></span>
+                <input name="email" type="email" autoComplete="email" placeholder="team@example.com" value={form.email} required
+                  onChange={(e) => setForm({ ...form, email: e.target.value })} />
+              </label>
+              <label className="form-field">
+                <span>Phone number <span className="field-hint">Optional</span></span>
+                <input name="phone" type="tel" autoComplete="tel" placeholder="+1 555 0100" value={form.phone}
+                  onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+              </label>
+            </div>
+          </section>
+        </FormModal>
       )}
 
       {!result ? <p>Loading…</p> : (
@@ -152,7 +174,7 @@ export default function Organizations() {
                     ))}
                     {canManage && (
                       <td>
-                        <button onClick={() => setForm({ id: org.id, name: org.name, email: org.email, phone: org.phone ?? '' })}>
+                        <button className="button-secondary" onClick={() => { setError(''); setForm({ id: org.id, name: org.name, email: org.email, phone: org.phone ?? '' }) }}>
                           Edit
                         </button>
                       </td>

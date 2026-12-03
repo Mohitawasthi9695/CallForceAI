@@ -5,6 +5,7 @@ type Totals = { calls: number; revenue_cents: number; cost_cents: number; profit
 type Row = Totals & { organization_id: number; organization: string }
 type Report = { totals: Totals; rows: Row[] }
 type Org = { id: number; name: string }
+const PAGE_SIZE = 10
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 const format = (cents: number) => money.format(cents / 100)
@@ -21,6 +22,8 @@ export default function Finance() {
   })
   const [orgs, setOrgs] = useState<Org[]>([])
   const [report, setReport] = useState<Report | null>(null)
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [error, setError] = useState('')
   const [downloading, setDownloading] = useState(false)
 
@@ -47,7 +50,14 @@ export default function Finance() {
 
   function change(values: Partial<typeof filters>) {
     setFilters((f) => ({ ...f, ...values }))
+    setPage(1)
   }
+
+  const matchingRows = report?.rows.filter((row) => row.organization.toLowerCase().includes(search.trim().toLowerCase())) ?? []
+  const pageCount = Math.max(1, Math.ceil(matchingRows.length / PAGE_SIZE))
+  const visibleRows = matchingRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  const firstVisibleRow = matchingRows.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1
+  const lastVisibleRow = Math.min(page * PAGE_SIZE, matchingRows.length)
 
   // A plain link can't send the Bearer token, so fetch the file first
   async function download() {
@@ -79,26 +89,36 @@ export default function Finance() {
     <>
       <h2>Finance</h2>
 
-      <div className="toolbar">
-        <label>
-          From <input type="date" value={filters.from} onChange={(e) => change({ from: e.target.value })} />
+      <section className="finance-filters" aria-label="Filter finance report">
+        <label className="filter-field">
+          <span>From date</span>
+          <input className="filter-control" type="date" value={filters.from} onChange={(e) => change({ from: e.target.value })} />
         </label>
-        <label>
-          To <input type="date" value={filters.to} onChange={(e) => change({ to: e.target.value })} />
+        <label className="filter-field">
+          <span>To date</span>
+          <input className="filter-control" type="date" value={filters.to} onChange={(e) => change({ to: e.target.value })} />
         </label>
-        <select value={filters.organization_id} onChange={(e) => change({ organization_id: e.target.value })}>
-          <option value="">All organizations</option>
-          {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-        </select>
-        <label>
+        <label className="filter-field">
+          <span>Organization</span>
+          <select className="filter-control" value={filters.organization_id} onChange={(e) => change({ organization_id: e.target.value })}>
+            <option value="">All organizations</option>
+            {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </select>
+        </label>
+        <label className="filter-field">
+          <span>Search organization</span>
+          <input className="filter-control" type="search" placeholder="Enter a name" value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1) }} />
+        </label>
+        <label className="finance-checkbox">
           <input type="checkbox" checked={filters.loss_only}
             onChange={(e) => change({ loss_only: e.target.checked })} />
-          Loss-making only
+          <span>Loss-making only</span>
         </label>
-        <button onClick={download} disabled={downloading || !report}>
+        <button className="button-primary finance-export" onClick={download} disabled={downloading || !report}>
           {downloading ? 'Exporting…' : 'Export CSV'}
         </button>
-      </div>
+      </section>
 
       {error && <p role="alert">{error}</p>}
       {!report && !error && <p>Loading…</p>}
@@ -118,7 +138,7 @@ export default function Finance() {
                 <tr><th>Organization</th><th>Calls</th><th>Revenue</th><th>Cost</th><th>Profit</th></tr>
               </thead>
               <tbody>
-                {report.rows.map((row) => (
+                {visibleRows.map((row) => (
                   <tr key={row.organization_id}>
                     <td>{row.organization}</td>
                     <td>{row.calls}</td>
@@ -131,7 +151,22 @@ export default function Finance() {
             </table>
           </div>
 
-          {report.rows.length === 0 && <p>No data for these filters.</p>}
+          {matchingRows.length === 0 && <p className="empty-state">No organizations match these filters.</p>}
+
+          <div className="pagination-bar">
+            <span className="pagination-summary">
+              Showing {firstVisibleRow}–{lastVisibleRow} of {matchingRows.length} organizations
+            </span>
+            <div className="pagination-controls" aria-label="Finance report pages">
+              <button className="pagination-button" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>
+                Previous
+              </button>
+              <span className="pagination-page">Page {page} of {pageCount}</span>
+              <button className="pagination-button" disabled={page >= pageCount} onClick={() => setPage((current) => current + 1)}>
+                Next
+              </button>
+            </div>
+          </div>
         </>
       )}
     </>

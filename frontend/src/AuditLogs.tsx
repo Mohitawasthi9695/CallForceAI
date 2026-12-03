@@ -37,6 +37,8 @@ export default function AuditLogs() {
 
       <div className="toolbar">
         <input
+          className="toolbar-search"
+          type="search"
           aria-label="Filter by event"
           placeholder="Filter by event"
           value={event}

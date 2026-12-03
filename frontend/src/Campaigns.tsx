@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
+import FormModal from './FormModal'
 
 type Campaign = {
   id: number
@@ -23,6 +24,7 @@ export default function Campaigns() {
   const [version, setVersion] = useState(0)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [showCreate, setShowCreate] = useState(false)
 
   useEffect(() => {
     api<Paginated<Agent>>('/agents?direction=outbound&status=active&per_page=100')
@@ -70,7 +72,7 @@ export default function Campaigns() {
     const body = new FormData(form) // browser sets the multipart header
 
     if (await run(() => api('/campaigns', { method: 'POST', body }))) {
-      form.reset()
+      setShowCreate(false)
       setPage(1)
     }
   }
@@ -79,19 +81,50 @@ export default function Campaigns() {
     <>
       <h2>Campaigns</h2>
 
-      <form className="toolbar" onSubmit={create}>
-        <input name="name" placeholder="Campaign name" required maxLength={255} />
-        <select name="agent_id" required defaultValue="">
-          <option value="" disabled>Select outbound agent</option>
-          {agents.map((a) => (
-            <option key={a.id} value={a.id}>{a.name} ({a.organization?.name})</option>
-          ))}
-        </select>
-        <input name="file" type="file" accept=".csv" required />
-        <button disabled={busy}>Create campaign</button>
-      </form>
+      <div className="toolbar">
+        <button className="button-primary" onClick={() => { setError(''); setShowCreate(true) }}>Create campaign</button>
+      </div>
 
-      {error && <p role="alert">{error}</p>}
+      {error && !showCreate && <p className="form-error" role="alert">{error}</p>}
+      {showCreate && (
+        <FormModal
+          title="Create campaign"
+          description="Choose an outbound agent and upload a CSV contact list to prepare a new calling campaign."
+          onClose={() => setShowCreate(false)}
+          onSubmit={create}
+          submitLabel="Create campaign"
+          busy={busy}
+          error={error}
+        >
+          <section className="form-section" aria-labelledby="campaign-setup-heading">
+            <div className="form-section-heading">
+              <h3 id="campaign-setup-heading">Campaign setup</h3>
+              <p>Campaigns are created as drafts. Review the details before starting calls.</p>
+            </div>
+            <div className="form-grid">
+              <label className="form-field form-field-wide">
+                <span>Campaign name <span className="required-mark">*</span></span>
+                <input autoFocus name="name" placeholder="e.g. December follow-up" required maxLength={255} />
+              </label>
+              <label className="form-field form-field-wide">
+                <span>Outbound agent <span className="required-mark">*</span></span>
+                <select name="agent_id" required defaultValue="">
+                  <option value="" disabled>Select an active outbound agent</option>
+                  {agents.map((a) => (
+                    <option key={a.id} value={a.id}>{a.name} · {a.organization?.name}</option>
+                  ))}
+                </select>
+                {agents.length === 0 && <small>No active outbound agents are available yet. Create or activate an outbound agent first.</small>}
+              </label>
+              <label className="form-field form-field-wide">
+                <span>Contact list (CSV) <span className="required-mark">*</span></span>
+                <input name="file" type="file" accept=".csv,text/csv" required />
+                <small>Include a header row with <code>name</code> and <code>phone</code> columns.</small>
+              </label>
+            </div>
+          </section>
+        </FormModal>
+      )}
 
       {!result ? <p>Loading…</p> : (
         <>
