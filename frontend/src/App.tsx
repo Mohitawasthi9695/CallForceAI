@@ -6,6 +6,7 @@ import Dashboard from './Dashboard'
 import Organizations from './Organizations'
 import Agents from './Agents'
 import Packages from './Packages'
+import Finance from './Finance'
 
 
 const pages = [
@@ -47,6 +48,7 @@ const screens: Record<string, React.ReactNode> = {
   '/organizations': <Organizations />,
   '/agents': <Agents />,
   '/packages': <Packages />,
+  '/finance': <Finance />,
 }
 export default function App() {
   return (
