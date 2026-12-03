@@ -2,64 +2,33 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\PackagePurchase;
+use App\Actions\Payments\CreateCheckoutAction;
+use App\Models\Organization;
+use App\Models\Package;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class PackagePurchaseController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    public function store(Request $request, Organization $organization, CreateCheckoutAction $action): JsonResponse
     {
-        //
-    }
+        $validated = $request->validate([
+            'package_id' => ['required', 'integer', 'exists:packages,id'],
+        ]);
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
-    }
+        $package = Package::query()
+            ->where('is_active', true)
+            ->find($validated['package_id']);
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
-    {
-        //
-    }
+        if (! $package) {
+            throw ValidationException::withMessages([
+                'package_id' => 'The selected package is unavailable.',
+            ]);
+        }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(PackagePurchase $packagePurchase)
-    {
-        //
-    }
+        $checkout = $action->execute($organization, $package);
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(PackagePurchase $packagePurchase)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, PackagePurchase $packagePurchase)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(PackagePurchase $packagePurchase)
-    {
-        //
+        return response()->json(['url' => $checkout['url']]);
     }
 }

@@ -7,6 +7,8 @@ use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\FinanceController;
 use App\Http\Controllers\Api\OrganizationController;
 use App\Http\Controllers\Api\StripeWebhookController;
+use App\Http\Controllers\PackageController;
+use App\Http\Controllers\PackagePurchaseController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
@@ -25,5 +27,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::apiResource('campaigns', CampaignController::class)->only(['index', 'show', 'store']);
         Route::post('/campaigns/{campaign}/start', [CampaignController::class, 'start']);
     });
+    Route::apiResource('packages', PackageController::class)
+        ->except('show')
+        ->middleware('can:packages.manage');
+
+    Route::post('/organizations/{organization}/purchases', [PackagePurchaseController::class, 'store'])
+        ->middleware('can:payments.manage');
 });
 Route::post('/webhooks/stripe', StripeWebhookController::class);

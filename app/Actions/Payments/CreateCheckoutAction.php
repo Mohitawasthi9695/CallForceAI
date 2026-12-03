@@ -34,15 +34,15 @@ class CreateCheckoutAction
                         'product_data' => ['name' => "{$package->name} credits"],
                     ],
                 ]],
-                'success_url' => config('app.url').'/payment/success',
-                'cancel_url' => config('app.url').'/payment/cancel',
+                'success_url' => rtrim((string) config('services.frontend_url'), '/').'/payment/success?session_id={CHECKOUT_SESSION_ID}',
+                'cancel_url' => rtrim((string) config('services.frontend_url'), '/').'/payment/cancel',
             ]);
         } catch (Throwable $e) {
             $purchase->update(['status' => PurchaseStatus::Failed]);
             throw $e;
         }
 
-       $purchase->update(['stripe_session_id' => $session->id]);
+        $purchase->update(['stripe_session_id' => $session->id]);
 
         return ['purchase' => $purchase, 'url' => $session->url];
     }

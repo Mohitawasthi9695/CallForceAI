@@ -1,5 +1,4 @@
-import { Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom'
-import type { ReactNode } from 'react'
+import { Link, Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth'
 import Login from './Login'
 import Dashboard from './Dashboard'
@@ -44,6 +43,21 @@ function Page({ title, permission }: { title: string; permission: string }) {
   if (!user?.permissions.includes(permission)) return <p>You don't have access to this page.</p>
   return <h2>{title}</h2> // real screens come in the next steps
 }
+
+function PaymentResult({ succeeded }: { succeeded: boolean }) {
+  return (
+    <main>
+      <h1>{succeeded ? 'Payment successful' : 'Payment cancelled'}</h1>
+      <p>
+        {succeeded
+          ? 'Your payment is complete. Credits will appear in the organization wallet after Stripe confirms the payment.'
+          : 'Checkout was cancelled. No credits were added to the organization wallet.'}
+      </p>
+      <Link to="/packages">Return to packages</Link>
+    </main>
+  )
+}
+
 const screens: Record<string, React.ReactNode> = {
   '/': <Dashboard />,
   '/organizations': <Organizations />,
@@ -56,6 +70,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/payment/success" element={<PaymentResult succeeded />} />
+      <Route path="/payment/cancel" element={<PaymentResult succeeded={false} />} />
       <Route element={<Layout />}>
         {pages.map((p) => (
           <Route
