@@ -164,7 +164,7 @@ class OrganizationController extends Controller
                 $row = [
                     $this->safeCsvValue($organization->name),
                     $this->safeCsvValue($organization->email),
-                    $this->safeCsvValue($organization->phone),
+                    $this->safeCsvPhone($organization->phone),
                     $organization->is_active ? 'active' : 'inactive',
                     $organization->sms_enabled ? 'yes' : 'no',
                     $organization->call_transfer_enabled ? 'yes' : 'no',
@@ -192,5 +192,14 @@ class OrganizationController extends Controller
     private function safeCsvValue(?string $value): string
     {
         return preg_match('/^[=+\-@\t\r]/', $value ?? '') ? "'".$value : (string) $value;
+    }
+
+    private function safeCsvPhone(?string $phone): string
+    {
+        if (preg_match('/^\+[1-9]\d{7,14}$/', $phone ?? '')) {
+            return '="'.$phone.'"';
+        }
+
+        return $this->safeCsvValue($phone);
     }
 }

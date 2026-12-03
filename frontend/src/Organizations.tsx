@@ -172,36 +172,56 @@ export default function Organizations() {
     <>
       <h2>Organizations</h2>
 
-      <div className="toolbar">
-        <input className="toolbar-search" type="search" placeholder="Search name or email" value={filters.search}
-          onChange={(e) => updateFilter('search', e.target.value)} />
-        <select aria-label="Filter by organization status" value={filters.status} onChange={(e) => updateFilter('status', e.target.value)}>
-          <option value="">All statuses</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-        </select>
-        <label className="filter-field compact-filter"><span>Created from</span>
-          <input type="date" value={filters.created_from} onChange={(e) => updateFilter('created_from', e.target.value)} />
+      <section className="finance-filters organization-filters" aria-label="Filter organizations">
+        <label className="filter-field">
+          <span>Search organization</span>
+          <input className="filter-control" type="search" placeholder="Search name or email" value={filters.search}
+            onChange={(e) => updateFilter('search', e.target.value)} />
         </label>
-        <label className="filter-field compact-filter"><span>Created to</span>
-          <input type="date" value={filters.created_to} onChange={(e) => updateFilter('created_to', e.target.value)} />
+        <label className="filter-field">
+          <span>Status</span>
+          <select className="filter-control" aria-label="Filter by organization status" value={filters.status} onChange={(e) => updateFilter('status', e.target.value)}>
+            <option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option>
+          </select>
         </label>
-        <select aria-label="Filter by SMS" value={filters.sms_enabled} onChange={(e) => updateFilter('sms_enabled', e.target.value)}>
-          <option value="">SMS: any</option><option value="1">SMS enabled</option><option value="0">SMS disabled</option>
-        </select>
-        <select aria-label="Filter by call transfer" value={filters.call_transfer_enabled} onChange={(e) => updateFilter('call_transfer_enabled', e.target.value)}>
-          <option value="">Transfer: any</option><option value="1">Transfer enabled</option><option value="0">Transfer disabled</option>
-        </select>
-        <select aria-label="Filter by caller memory" value={filters.caller_memory_enabled} onChange={(e) => updateFilter('caller_memory_enabled', e.target.value)}>
-          <option value="">Memory: any</option><option value="1">Memory enabled</option><option value="0">Memory disabled</option>
-        </select>
-        {canSeeFinance && <select aria-label="Filter by profitability" value={filters.profitability}
-          onChange={(e) => updateFilter('profitability', e.target.value)}>
-          <option value="">Profitability: any</option><option value="profit">Profit-making</option><option value="loss">Loss-making</option>
-        </select>}
-        <button className="button-secondary" onClick={exportCsv}>Export CSV</button>
-        {canManage && <button className="button-primary" onClick={() => { setError(''); setForm({ name: '', email: '', phone: '' }) }}>Add organization</button>}
-      </div>
+        <label className="filter-field">
+          <span>Created from</span>
+          <input className="filter-control" type="date" value={filters.created_from} onChange={(e) => updateFilter('created_from', e.target.value)} />
+        </label>
+        <label className="filter-field">
+          <span>Created to</span>
+          <input className="filter-control" type="date" value={filters.created_to} onChange={(e) => updateFilter('created_to', e.target.value)} />
+        </label>
+        <label className="filter-field">
+          <span>SMS</span>
+          <select className="filter-control" aria-label="Filter by SMS" value={filters.sms_enabled} onChange={(e) => updateFilter('sms_enabled', e.target.value)}>
+            <option value="">Any</option><option value="1">Enabled</option><option value="0">Disabled</option>
+          </select>
+        </label>
+        <label className="filter-field">
+          <span>Call transfer</span>
+          <select className="filter-control" aria-label="Filter by call transfer" value={filters.call_transfer_enabled} onChange={(e) => updateFilter('call_transfer_enabled', e.target.value)}>
+            <option value="">Any</option><option value="1">Enabled</option><option value="0">Disabled</option>
+          </select>
+        </label>
+        <label className="filter-field">
+          <span>Caller memory</span>
+          <select className="filter-control" aria-label="Filter by caller memory" value={filters.caller_memory_enabled} onChange={(e) => updateFilter('caller_memory_enabled', e.target.value)}>
+            <option value="">Any</option><option value="1">Enabled</option><option value="0">Disabled</option>
+          </select>
+        </label>
+        {canSeeFinance && <label className="filter-field">
+          <span>Profitability</span>
+          <select className="filter-control" aria-label="Filter by profitability" value={filters.profitability}
+            onChange={(e) => updateFilter('profitability', e.target.value)}>
+            <option value="">Any</option><option value="profit">Profit-making</option><option value="loss">Loss-making</option>
+          </select>
+        </label>}
+        <div className="organization-filter-actions">
+          <button className="button-secondary" onClick={exportCsv}>Export CSV</button>
+          {canManage && <button className="button-primary" onClick={() => { setError(''); setForm({ name: '', email: '', phone: '' }) }}>Add organization</button>}
+        </div>
+      </section>
 
       {canManage && selectedIds.length > 0 && <div className="bulk-toolbar">
         <span>{selectedIds.length} selected</span>

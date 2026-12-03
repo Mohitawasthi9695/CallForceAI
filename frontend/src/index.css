@@ -248,6 +248,13 @@ button:focus-visible {
   max-width: 250px;
 }
 
+.organization-filter-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .button-primary,
 .button-secondary,
 .button-danger {
@@ -848,6 +855,10 @@ td {
   .finance-filters {
     grid-template-columns: minmax(0, 1fr);
     padding: 14px;
+  }
+
+  .organization-filter-actions {
+    width: 100%;
   }
 
   .finance-filters .filter-field:has(input[type='search']) {
