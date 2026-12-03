@@ -23,10 +23,15 @@ class OrganizationController extends Controller
         ]);
 
         $finance = $request->user()->can(Permission::FinanceView->value);
+        $canSeeCredits = $request->user()->can(Permission::PaymentsManage->value);
         abort_if(! $finance && ($filters['loss_only'] ?? false), 403);
 
-        $page = $action->execute($filters, $finance)->through(function (Organization $org) use ($finance) {
+        $page = $action->execute($filters, $finance)->through(function (Organization $org) use ($finance, $canSeeCredits) {
             $row = $org->toArray();
+
+            if (! $canSeeCredits) {
+                unset($row['wallet_credits']);
+            }
 
             if ($finance) {
                 $row['revenue_cents'] = (int) $org->revenue_cents;
@@ -40,9 +45,15 @@ class OrganizationController extends Controller
         return response()->json($page);
     }
 
-    public function show(Organization $organization): JsonResponse
+    public function show(Request $request, Organization $organization): JsonResponse
     {
-        return response()->json($organization->load('agents'));
+        $organization->load('agents');
+
+        if (! $request->user()->can(Permission::PaymentsManage->value)) {
+            $organization->makeHidden('wallet_credits');
+        }
+
+        return response()->json($organization);
     }
 
     public function store(SaveOrganizationRequest $request, SaveOrganizationAction $action): JsonResponse

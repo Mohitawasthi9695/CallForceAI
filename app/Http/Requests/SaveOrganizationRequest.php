@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\Permission;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -13,7 +14,7 @@ class SaveOrganizationRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return false;
+        return $this->user()?->can(Permission::OrganizationsManage->value) ?? false;
     }
 
     /**
@@ -25,6 +26,7 @@ class SaveOrganizationRequest extends FormRequest
     {
         // Create needs name and email; PATCH may send only one field
         $required = $this->isMethod('post') ? 'required' : 'sometimes';
+
         return [
             'name' => [$required, 'string', 'max:255'],
             'email' => [$required, 'email', 'max:255', Rule::unique('organizations')->ignore($this->route('organization'))],

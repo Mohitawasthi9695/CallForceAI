@@ -37,10 +37,7 @@ class CampaignController extends Controller
             ->whereHas('organization', fn ($q) => $q->where('is_active', true)->whereNull('deleted_at'))
             ->findOrFail($data['agent_id']);
 
-        return response()->json(
-            $action->execute($data['name'], $agent, $request->file('file')->getRealPath()),
-            201
-        );
+        return response()->json($action->execute($data['name'], $agent, $request->file('file')->getRealPath()), 201);
     }
 
     public function start(Campaign $campaign, StartCampaignAction $action)

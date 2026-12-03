@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AgentController;
+use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CampaignController;
 use App\Http\Controllers\Api\DashboardController;
@@ -16,6 +17,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/dashboard', DashboardController::class)->middleware('can:dashboard.view');
+    Route::get('/audit-logs', [AuditLogController::class, 'index'])->middleware('can:audit-logs.view');
     Route::apiResource('organizations', OrganizationController::class)->only(['index', 'show'])->middleware('can:organizations.view');
     Route::apiResource('organizations', OrganizationController::class)->only(['store', 'update'])->middleware('can:organizations.manage');
     Route::apiResource('agents', AgentController::class)->middleware('can:agents.manage');

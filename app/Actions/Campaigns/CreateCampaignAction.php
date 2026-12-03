@@ -2,6 +2,7 @@
 
 namespace App\Actions\Campaigns;
 
+use App\Actions\Audit\LogAuditEventAction;
 use App\Models\Agent;
 use App\Models\Campaign;
 use Illuminate\Support\Facades\DB;
@@ -9,6 +10,8 @@ use Illuminate\Validation\ValidationException;
 
 class CreateCampaignAction
 {
+    public function __construct(private LogAuditEventAction $audit) {}
+
     public function execute(string $name, Agent $agent, string $csvPath): Campaign
     {
         $contacts = $this->parse($csvPath);
@@ -17,7 +20,7 @@ class CreateCampaignAction
             throw ValidationException::withMessages(['file' => 'No valid contacts. Use columns: name,phone']);
         }
 
-        return DB::transaction(function () use ($name, $agent, $contacts) {
+        return DB::transaction(function () use ($name, $agent, $contacts): Campaign {
             $campaign = Campaign::create([
                 'name' => $name,
                 'agent_id' => $agent->id,
@@ -28,7 +31,16 @@ class CreateCampaignAction
                 $campaign->contacts()->createMany($chunk);
             }
 
-            return $campaign->refresh()->loadCount('contacts');
+            $campaign->refresh()->loadCount('contacts');
+
+            $this->audit->execute('campaign.created', $campaign, newValues: [
+                'name' => $campaign->name,
+                'organization_id' => $campaign->organization_id,
+                'agent_id' => $campaign->agent_id,
+                'contacts_count' => $campaign->contacts_count,
+            ]);
+
+            return $campaign;
         });
     }
 

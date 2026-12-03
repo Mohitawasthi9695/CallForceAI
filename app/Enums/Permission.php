@@ -12,4 +12,5 @@ enum Permission: string
     case PaymentsManage = 'payments.manage';
     case FinanceView = 'finance.view';
     case CampaignsManage = 'campaigns.manage';
+    case AuditLogsView = 'audit-logs.view';
 }

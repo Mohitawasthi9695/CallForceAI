@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Actions\Audit\LogAuditEventAction;
 use App\Models\CallTransaction;
 use App\Models\Campaign;
 use App\Models\CampaignContact;
@@ -18,9 +19,9 @@ class CallContactJob implements ShouldQueue
 
     public function __construct(public int $contactId) {}
 
-    public function handle(): void
+    public function handle(LogAuditEventAction $audit): void
     {
-        DB::transaction(function () {
+        DB::transaction(function () use ($audit): void {
             $campaignId = CampaignContact::whereKey($this->contactId)->value('campaign_id');
             $campaign = Campaign::lockForUpdate()->find($campaignId);
 
@@ -40,7 +41,14 @@ class CallContactJob implements ShouldQueue
 
             if (! $organization?->is_active || ! $campaign->agent?->is_active
                 || $organization->wallet_credits < $revenue) {
+                $reason = ! $organization?->is_active
+                    ? 'organization_inactive'
+                    : (! $campaign->agent?->is_active ? 'agent_inactive' : 'insufficient_credits');
+                $oldStatus = $campaign->status;
                 $campaign->update(['status' => 'paused']);
+                $audit->execute('campaign.paused', $campaign, ['status' => $oldStatus], ['status' => 'paused'], [
+                    'reason' => $reason,
+                ]);
 
                 return;
             }
@@ -61,7 +69,9 @@ class CallContactJob implements ShouldQueue
             $contact->update(['status' => $answered ? 'completed' : 'failed', 'called_at' => now()]);
 
             if (! $campaign->contacts()->where('status', 'pending')->exists()) {
+                $oldStatus = $campaign->status;
                 $campaign->update(['status' => 'completed']);
+                $audit->execute('campaign.completed', $campaign, ['status' => $oldStatus], ['status' => 'completed']);
             }
         }, 3);
     }

@@ -15,6 +15,7 @@ type Organization = {
   email: string
   phone: string | null
   agents_count: number
+  wallet_credits?: number
   profit_cents?: number
 } & Record<(typeof toggles)[number]['key'], boolean>
 
@@ -26,6 +27,7 @@ export default function Organizations() {
   const { user } = useAuth()
   const canManage = !!user?.permissions.includes('organizations.manage')
   const canSeeFinance = !!user?.permissions.includes('finance.view')
+  const canSeeCredits = !!user?.permissions.includes('payments.manage')
 
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
@@ -127,6 +129,7 @@ export default function Organizations() {
                   <th>Name</th>
                   <th>Email</th>
                   <th>Agents</th>
+                  {canSeeCredits && <th>Wallet credits</th>}
                   {canSeeFinance && <th>Profit</th>}
                   {toggles.map((t) => <th key={t.key}>{t.label}</th>)}
                   {canManage && <th />}
@@ -138,6 +141,7 @@ export default function Organizations() {
                     <td>{org.name}</td>
                     <td>{org.email}</td>
                     <td>{org.agents_count}</td>
+                    {canSeeCredits && <td>{(org.wallet_credits ?? 0).toLocaleString()}</td>}
                     {canSeeFinance && <td>${((org.profit_cents ?? 0) / 100).toFixed(2)}</td>}
                     {toggles.map((t) => (
                       <td key={t.key}>

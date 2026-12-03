@@ -7,6 +7,7 @@ import Agents from './Agents'
 import Packages from './Packages'
 import Finance from './Finance'
 import Campaigns from './Campaigns'
+import AuditLogs from './AuditLogs'
 
 
 const pages = [
@@ -16,6 +17,7 @@ const pages = [
   { path: '/packages', label: 'Packages', permission: 'packages.manage' },
   { path: '/finance', label: 'Finance', permission: 'finance.view' },
   { path: '/campaigns', label: 'Campaigns', permission: 'campaigns.manage' },
+  { path: '/audit-logs', label: 'Audit log', permission: 'audit-logs.view' },
 ]
 
 function Layout() {
@@ -65,6 +67,7 @@ const screens: Record<string, React.ReactNode> = {
   '/packages': <Packages />,
   '/finance': <Finance />,
   '/campaigns': <Campaigns />,
+  '/audit-logs': <AuditLogs />,
 }
 export default function App() {
   return (

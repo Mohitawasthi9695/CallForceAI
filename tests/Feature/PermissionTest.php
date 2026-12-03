@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
+use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -33,5 +34,26 @@ class PermissionTest extends TestCase
 
         $this->getJson(self::REPORT)->assertOk();
         $this->getJson('/api/agents')->assertForbidden();
+    }
+
+    public function test_wallet_credits_are_only_exposed_to_payment_managers(): void
+    {
+        $organization = Organization::factory()->create(['wallet_credits' => 12345]);
+
+        Sanctum::actingAs(User::factory()->create(['role' => UserRole::Finance]));
+
+        $this->getJson('/api/organizations')
+            ->assertOk()
+            ->assertJsonPath('data.0.wallet_credits', 12345);
+
+        Sanctum::actingAs(User::factory()->create(['role' => UserRole::Support]));
+
+        $this->getJson('/api/organizations')
+            ->assertOk()
+            ->assertJsonMissingPath('data.0.wallet_credits');
+
+        $this->getJson("/api/organizations/{$organization->id}")
+            ->assertOk()
+            ->assertJsonMissingPath('wallet_credits');
     }
 }
